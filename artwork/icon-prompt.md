@@ -1,0 +1,7 @@
+# Bunny Hood Dash icon
+
+The [512 × 512 icon](../mod/media/icon.png) was generated with the built-in imagegen tool and scaled for the Longshot mod index. The two gallery images are in-game screenshots taken with the HUD hidden and the test camera enabled. They were scaled to 1920 × 1080 and encoded as JPEG.
+
+## Icon prompt
+
+Use case: logo-brand. Design a high-end illustrated fantasy game utility icon for Bunny Hood Dash. Composition is a square full bleed 1:1, no border, no lettering. A single large, clearly readable golden-yellow cloth headband with TWO long rabbit ears, softly rounded and swept back toward the upper left as if moving fast to the right. Muted rose-pink inner ears. The headband is an open curved arch and visibly empty, no head, no face, no character. Beneath and trailing to its left is one dynamic curling puff of pale warm cream dust breaking into a few smaller puffs, with two tapering pale speed streaks. Make the motion iconic and bold, the silhouette unmistakable at 48px. Sumptuous hand-painted cel-shaded adventure game inventory art with rich ochre shadows, bright gold rim lighting, subtle chunky painted facets and clean confident dark outlines. A deep petrol teal full-bleed background gently lit turquoise behind the object, shadowed edges, minimalist, very high contrast. Fill 85 percent of the frame with the motif while keeping the two ear tips and headband fully contained in frame and a little breathing room on all sides. No text, logo, watermark, UI, badge, stars or frame. Original design.
