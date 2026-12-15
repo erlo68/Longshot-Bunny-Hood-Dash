@@ -1,6 +1,13 @@
 # Bunny Hood Dash
 
-Wear the Bunny Hood and run at full tilt to reach **6.75 units/s**. Start a sprint with your usual controls to reach **10.30 units/s** and leave a fading trail of dust. Both ages use the same targets on level ground.
+Wear the **Bunny Hood** to run faster across Hyrule. Sprint to kick up a trail of dust that fades as you slow down.
+
+| Link | Running speed | Sprint speed |
+| --- | ---: | ---: |
+| Child | 150% | ≈194% |
+| Adult | 125% | ≈162% |
+
+**100%** is the normal speed for that age and movement on level ground without the hood.
 
 ## Installation
 
