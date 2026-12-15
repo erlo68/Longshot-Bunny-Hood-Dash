@@ -1,6 +1,6 @@
 Put on the **Bunny Hood** and sprint across Hyrule Field to kick up a trail of dust. Ease back to a run and the last clouds disperse in about half a second.
 
-On level ground, **100%** means the usual speed for that age and movement without the hood.
+These figures assume level ground and full stick input. For each age, **100%** is the speed of the same movement (run or sprint) without the hood.
 
 - **Child Link** runs at **150%** of normal running speed and sprints at about **194%** of normal sprint speed.
 - **Adult Link** runs at **125%** of normal running speed and sprints at about **162%** of normal sprint speed.
@@ -15,6 +15,6 @@ On level ground, **100%** means the usual speed for that age and movement withou
 
 You need the Bunny Hood in your save. This mod does not unlock it. Use the default **1× Movement speed** and turn off other Bunny Hood speed mods.
 
-Tested on **Longshot nightly 1542** with game **1.1.1**. These percentages assume full stick input. The mod uses ground contact, action and speed to detect a sprint, so slopes and other speed modifiers can affect the result.
+Tested on **Longshot nightly 1542** with game **1.1.1**. The mod uses ground contact, action and speed to detect a sprint, so slopes and other speed modifiers can affect the result.
 
 Inspired by [Bunny Hood Speed Boost by ZO_Matrix](https://gamebanana.com/mods/737610). Bunny Hood Dash uses Longshot’s script API and original dust textures.

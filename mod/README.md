@@ -7,7 +7,7 @@ Wear the **Bunny Hood** to run faster across Hyrule. Sprint to kick up a trail o
 | Child | 150% | ≈194% |
 | Adult | 125% | ≈162% |
 
-**100%** is the normal speed for that age and movement on level ground without the hood.
+These figures assume level ground and full stick input. For each age, **100%** is the speed of the same movement (run or sprint) without the hood.
 
 ## Installation
 
