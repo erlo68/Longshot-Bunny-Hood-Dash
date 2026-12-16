@@ -7,8 +7,14 @@ import { clearTrail, stepTrail, type Draw } from "./trail.ts";
 // Unmodified full-stick ground speeds on 1.1.1. Both ages sprint at 118% of a run.
 const runSpeed = { child: 4.5, adult: 5.4 };
 const sprintFactor = 1.18;
-const RUN = 6.75;
-const SPRINT = 10.3;
+export const RUN = 6.75;
+export const SPRINT = 10.3;
+export const BUNNY = "Armor_Child_Mask_Bunny";
+
+export function wearingHood(active = flags.get("PlayerStatus.IsActiveHeadArmor") === 1) {
+  return active && flags.text("PlayerStatus.EquipHeadArmor") === BUNNY;
+}
+
 let rate = 1;
 let changedAt = -Infinity;
 let sprinting = false;
@@ -46,11 +52,7 @@ export type Motion = { onGround: boolean | null; behaviour: string | null; posit
 type ReadMotion = () => Motion | null;
 
 function move(age: Age, frame: number, read: ReadMotion) {
-  if (
-    flags.get("PlayerStatus.IsActiveHeadArmor") !== 1 ||
-    flags.text("PlayerStatus.EquipHeadArmor") !== "Armor_Child_Mask_Bunny"
-  )
-    return null;
+  if (!wearingHood()) return null;
   const p = read();
   if (!p?.onGround || p.behaviour !== "Walk") return null;
   // Both set and clear take one more update to reach the velocity snapshot.

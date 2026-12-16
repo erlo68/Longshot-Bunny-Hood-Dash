@@ -1,9 +1,11 @@
 import { has, type Actor } from "longshot";
 import { list } from "longshot/actors";
+import { enabled } from "longshot/dev";
 import { update } from "longshot/game";
 import { world } from "longshot/gfx";
 import log from "longshot/log";
 import player from "longshot/player";
+import { canUseGaits, startGaits } from "./gaits.ts";
 import { advance, type Motion } from "./motion.ts";
 
 let actor: Actor | undefined;
@@ -21,16 +23,19 @@ function readMotion(): Motion | null {
 
 // The standalone builder cannot detect these game hooks. Check them once
 // in the running game before subscribing or claiming a movement rate.
+const gaits = canUseGaits();
 const hooks = [
-  "actors.list",
-  "actors.info",
   "actors.info.behaviour",
   "player.setSpeedRate",
   "player.clearSpeedRate",
+  ...(gaits ? [] : (["actors.list", "actors.info"] as const)),
 ] as const;
 const missing = hooks.filter((hook) => !has(hook));
 if (missing.length) {
   log.warn(`Bunny Hood Dash is inactive. This build lacks ${missing.join(", ")}.`);
+} else if (gaits) {
+  startGaits(world.billboard);
+  if (enabled()) log.debug("Using Longshot gait rates");
 } else {
   update.on((frame) => advance(frame, readMotion, world.billboard));
 }

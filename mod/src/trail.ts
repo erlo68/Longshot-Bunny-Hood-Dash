@@ -21,6 +21,10 @@ let previous: Vec3 | null = null;
 let remaining = 0;
 let step = 0;
 
+export function trailActive() {
+  return previous !== null || puffs.length > 0;
+}
+
 export function clearTrail() {
   for (const p of puffs) p.shape.release();
   puffs.length = 0;
