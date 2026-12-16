@@ -15,6 +15,6 @@ These figures assume level ground and full stick input. For each age, **100%** i
 
 You need the Bunny Hood in your save. This mod does not unlock it. Use the default **1× Movement speed** and turn off other Bunny Hood speed mods.
 
-Tested on **Longshot nightly 1542** with game **1.1.1**. The mod uses ground contact, action and speed to detect a sprint, so slopes and other speed modifiers can affect the result.
+For game **1.1.1**. The mod uses Longshot’s gait detection when available. Otherwise, it estimates sprinting from ground movement. Slopes and other speed modifiers can affect the result.
 
 Inspired by [Bunny Hood Speed Boost by ZO_Matrix](https://gamebanana.com/mods/737610). Bunny Hood Dash uses Longshot’s script API and original dust textures.
