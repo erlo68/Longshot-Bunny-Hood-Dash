@@ -1,6 +1,7 @@
 import { advance, type Motion } from "../src/motion.ts";
+import { canUseGaits, startGaits } from "../src/gaits.ts";
 import type { Draw } from "../src/trail.ts";
-import type { Vec3 } from "longshot";
+import type { Feature, Vec3 } from "longshot";
 import { update } from "longshot/game";
 import type { FakeGame, Test, Tests } from "longshot/testing";
 
@@ -36,6 +37,7 @@ const fake = (run: Test) =>
       sprites.clear();
       speedNow = 0;
       action = null;
+      if ("setGait" in g) g.removeFeature("player.state.gait" as Feature);
       await g.start();
       const sub = update.on((frame) =>
         advance(
@@ -77,6 +79,69 @@ async function sample(g: FakeGame, speed: number, x = 0, dt = 1 / 60) {
 const shapes = () => Array.from(sprites.values());
 
 export default {
+  "gait rates follow the accessory, age and ground contact without velocity samples": {
+    fake: true,
+    run: async (g, a) => {
+      if (!Reflect.has(g, "setGait")) g.skip("requires Longshot's gait test controls");
+      const game = g as FakeGame & {
+        setGait(gait: "walk" | "run" | "sprint" | null): void;
+        setEquipment(slot: "accessory", item: string | null, options?: { worn: boolean }): void;
+      };
+      // The fake player has no ground or behaviour readings. Exercise the
+      // ordinary listeners with just that actor snapshot and the draw call supplied.
+      g.enterMap("test-track", { age: "child" });
+      g.setPlayer({ position: { x: 0, y: 0, z: 0 } });
+      game.setEquipment("accessory", hood);
+      game.setGait("run");
+      await g.start();
+      a.ok(canUseGaits());
+      sprites.clear();
+      let reads = 0;
+      action = { onGround: true, behaviour: "Walk" };
+      startGaits(draw, () => {
+        reads++;
+        return action;
+      });
+      const near = (rate: number) => a.ok(Math.abs(g.speedRate - rate) < 0.001, `expected ${rate}, got ${g.speedRate}`);
+      await g.frames(2);
+      near(1.5);
+      game.setGait("walk");
+      near(1);
+      game.setGait("sprint");
+      near(10.3 / 5.31);
+      await sample(g, 0, 0.1);
+      await sample(g, 0, 0.45);
+      a.ok(shapes().length > 0);
+      game.setEquipment("accessory", hood, { worn: false });
+      await g.frames(2);
+      near(1);
+      const before = reads;
+      await g.frames(45);
+      a.equal(reads, before);
+      a.equal(shapes().length, 0);
+      game.setEquipment("accessory", hood);
+      await g.frames(3);
+      near(10.3 / 5.31);
+      action = { onGround: false, behaviour: "Walk" };
+      await g.frames(1);
+      near(1);
+      action = { onGround: true, behaviour: "Swim" };
+      await g.frames(1);
+      near(1);
+      action = { onGround: true, behaviour: "Walk" };
+      g.setState({ mode: "loading" });
+      await g.frames(1);
+      g.enterMap("test-track", { age: "adult" });
+      game.setGait("run");
+      await g.frames(3);
+      near(1.25);
+      game.setGait("sprint");
+      near(10.3 / 6.372);
+      game.setEquipment("accessory", "Armor_Child_Mask_Keaton");
+      await g.frames(2);
+      near(1);
+    },
+  },
   "missing speed control leaves the mod inactive and warns once": {
     fake: true,
     run: async (g, a) => {
