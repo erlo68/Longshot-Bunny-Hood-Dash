@@ -11,7 +11,7 @@ These figures assume level ground and full stick input. For each age, **100%** i
 
 ![Child Link sprinting past the castle with dust rising from the road](mod/media/dash.jpg)
 
-See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). Tested on Longshot nightly 1542 with game version 1.1.1.
+See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). Tested on Longshot nightly 1603 with game version 1.1.1.
 
 Inspired by [Bunny Hood Speed Boost by ZO_Matrix](https://gamebanana.com/mods/737610). This mod uses Longshot’s public script API. Its original code and artwork are licensed under [GPL-3.0-or-later](mod/LICENSE). The screenshots show the game in use. See [artwork notes](artwork/icon-prompt.md) for the icon and gallery.
 
@@ -29,4 +29,6 @@ node tools/pack.mjs
 
 The pack script regenerates all three dust textures from [the generator](tools/dust.mjs) before calling Longshot. It checks the scripts, sprites, listing media, documentation and licence in the package. The default output is the versioned file in `mod/`. You can supply an executable path and output path as the first and second arguments.
 
-Longshot’s standalone builder does not report the actor and speed hooks that the game detects at launch. The [entry point](mod/src/main.ts) checks these features before subscribing to updates. If any are missing, the mod stays inactive and logs their names.
+The [entry point](mod/src/main.ts) checks the running game for gait, equipment and player actor support. With those features, [Longshot selects the rate for each gait](mod/src/gaits.ts). Otherwise [the fallback](mod/src/motion.ts) uses measured horizontal speed. Both paths check ground contact and the current action before applying a boost or drawing new dust.
+
+The [in-game test](mod/test/track.test.ts) needs a disposable Child Link save with the Bunny Hood and a clear stretch of level ground. Set `HOS_MOD_TESTS_SAVE=bunny-hood-track`, `HOS_INPUT_EXCLUSIVE=1`, `HOS_INPUT_FRAME_CLOCK=1` and `HOS_INPUT_SCRIPT=0:LUP/120000` for the test run. The game reads the host stick when it applies speed rates. The test checks walking, running, sprinting, dust and its fade, then hides and reactivates the hood. Longshot can stop reporting gait when the mod releases its rates, so the test checks actual speed while the hood is hidden.
