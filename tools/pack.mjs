@@ -14,7 +14,7 @@ if (run.status !== 0) throw new Error(run.stderr || run.stdout || "Longshot pack
 const { result } = JSON.parse(run.stdout);
 for (const path of [
   "LICENSE", "README.md", "DESCRIPTION.md",
-  "src/main.ts", "src/motion.ts", "src/trail.ts",
+  "src/main.ts", "src/gaits.ts", "src/motion.ts", "src/trail.ts",
   "dust/puff0.png", "dust/puff1.png", "dust/puff2.png",
   "media/icon.png", "media/dash.jpg", "media/night.jpg",
 ]) {
