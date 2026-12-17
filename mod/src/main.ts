@@ -5,6 +5,7 @@ import { update } from "longshot/game";
 import { world } from "longshot/gfx";
 import log from "longshot/log";
 import player from "longshot/player";
+import { changed } from "longshot/settings";
 import { canUseGaits, startGaits } from "./gaits.ts";
 import { advance, type Motion } from "./motion.ts";
 
@@ -34,7 +35,8 @@ const missing = hooks.filter((hook) => !has(hook));
 if (missing.length) {
   log.warn(`Bunny Hood Dash is inactive. This build lacks ${missing.join(", ")}.`);
 } else if (gaits) {
-  startGaits(world.billboard);
+  const refresh = startGaits(world.billboard);
+  changed.on(({ id }) => refresh(id));
   if (enabled()) log.debug("Using Longshot gait rates");
 } else {
   update.on((frame) => advance(frame, readMotion, world.billboard));

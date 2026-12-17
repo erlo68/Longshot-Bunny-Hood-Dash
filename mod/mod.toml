@@ -1,10 +1,10 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "erlo68/bunny-hood"
 name = "Bunny Hood Dash"
-version = "0.2.0"
+version = "0.3.0"
 author = "erlo68"
 license = "GPL-3.0-or-later"
-description = "On level ground with full stick input, the Bunny Hood lets Child Link run at 150% and sprint at about 194%. Adult Link runs at 125% and sprints at about 162%. Each percentage compares that age’s run or sprint to the same movement without the hood. Ground sprints leave a fading dust trail."
+description = "Wear the Bunny Hood to run faster and leave a fading dust trail when you sprint. Adjust Run and Sprint separately for Child and Adult Link from 100% to 300% of each age’s normal speed."
 sourceCode = "https://github.com/erlo68/Longshot-Bunny-Hood-Dash"
 icon = "media/icon.png"
 images = ["media/dash.jpg", "media/night.jpg"]
@@ -14,13 +14,56 @@ runtime = "js"
 entry = "src/main.ts"
 multiplayer = "host"
 permissions = ["state.read", "state.write", "actors.read", "items.read", "gfx.world"]
-dependencies = ["! local/bunny-hood-sprint"]
 requires = [
   "game.flags.text", "game.flags.get", "game.state", "game.update",
   "player.state", "player.state.velocity", "player.state.position",
-  "gfx.world.billboard",
+  "gfx.world.billboard", "settings.get", "settings.changed",
 ]
 
 [game]
 # The ground speeds and action names are calibrated on game 1.1.1.
 builds = ["e0f3ccfa"]
+
+[[settings]]
+id = "child_run"
+type = "slider"
+label = "Child Link · Run"
+help = "100% keeps Child Link’s normal running speed. Walking stays unchanged."
+min = 100
+max = 300
+step = 1
+default = 150
+unit = "%"
+
+[[settings]]
+id = "child_sprint"
+type = "slider"
+label = "Child Link · Sprint"
+help = "100% keeps Child Link’s normal sprint speed. Ground sprints still kick up dust."
+min = 100
+max = 300
+step = 1
+default = 194
+unit = "%"
+
+[[settings]]
+id = "adult_run"
+type = "slider"
+label = "Adult Link · Run"
+help = "100% keeps Adult Link’s normal running speed. Walking stays unchanged."
+min = 100
+max = 300
+step = 1
+default = 125
+unit = "%"
+
+[[settings]]
+id = "adult_sprint"
+type = "slider"
+label = "Adult Link · Sprint"
+help = "100% keeps Adult Link’s normal sprint speed. Ground sprints still kick up dust."
+min = 100
+max = 300
+step = 1
+default = 162
+unit = "%"

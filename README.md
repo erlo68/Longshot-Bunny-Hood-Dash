@@ -2,16 +2,18 @@
 
 Wear the **Bunny Hood** to run faster across Hyrule. Sprint to kick up a trail of dust that fades as you slow down.
 
-| Link | Running speed | Sprint speed |
+In **Mods → Bunny Hood Dash**, adjust **Run** and **Sprint** separately for Child and Adult Link. Each slider goes from **100% to 300%** in 1% steps. The defaults are shown below.
+
+| Link | Default Run | Default Sprint |
 | --- | ---: | ---: |
 | Child | 150% | ≈194% |
 | Adult | 125% | ≈162% |
 
-These figures assume level ground and full stick input. For each age, **100%** is the speed of the same movement (run or sprint) without the hood.
+For each age, **100%** is the normal speed of that movement without the hood. A 100% sprint still leaves dust. The default sprint percentages are rounded for display. If you want sprinting to stay faster than running, keep Sprint at least as high as Run.
 
 ![Child Link sprinting past the castle with dust rising from the road](mod/media/dash.jpg)
 
-See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). Tested on Longshot nightly 1603 with game version 1.1.1.
+See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). Tested on Longshot nightly 1648 with game version 1.1.1.
 
 Inspired by [Bunny Hood Speed Boost by ZO_Matrix](https://gamebanana.com/mods/737610). This mod uses Longshot’s public script API. Its original code and artwork are licensed under [GPL-3.0-or-later](mod/LICENSE). The screenshots show the game in use. See [artwork notes](artwork/icon-prompt.md) for the icon and gallery.
 
@@ -31,4 +33,4 @@ The pack script regenerates all three dust textures from [the generator](tools/d
 
 The [entry point](mod/src/main.ts) checks the running game for gait, equipment and player actor support. With those features, [Longshot selects the rate for each gait](mod/src/gaits.ts). Otherwise [the fallback](mod/src/motion.ts) uses measured horizontal speed. Both paths check ground contact and the current action before applying a boost or drawing new dust.
 
-The [in-game test](mod/test/track.test.ts) needs a disposable Child Link save with the Bunny Hood and a clear stretch of level ground. Set `HOS_MOD_TESTS_SAVE=bunny-hood-track`, `HOS_INPUT_EXCLUSIVE=1`, `HOS_INPUT_FRAME_CLOCK=1` and `HOS_INPUT_SCRIPT=0:LUP/120000` for the test run. The game reads the host stick when it applies speed rates. The test checks walking, running, sprinting, dust and its fade, then hides and reactivates the hood. Longshot can stop reporting gait when the mod releases its rates, so the test checks actual speed while the hood is hidden.
+The [in-game test](mod/test/track.test.ts) needs the default sliders and a disposable Child Link save with the Bunny Hood and a clear stretch of level ground. Set `HOS_MOD_TESTS_SAVE=bunny-hood-track`, `HOS_INPUT_EXCLUSIVE=1`, `HOS_INPUT_FRAME_CLOCK=1` and `HOS_INPUT_SCRIPT=0:LUP/120000` for the test run. The game reads the host stick when it applies speed rates. The test checks walking, running, sprinting, dust and its fade, then hides and reactivates the hood. Longshot can stop reporting gait when the mod releases its rates, so the test checks actual speed while the hood is hidden.

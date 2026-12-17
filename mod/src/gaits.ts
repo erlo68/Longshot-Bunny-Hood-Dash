@@ -2,7 +2,8 @@ import { has, type ActorInfo, type Age, type Event, type Feature, type PlayerSta
 import { mapLoaded, mapLoading, state, update } from "longshot/game";
 import items from "longshot/items";
 import player from "longshot/player";
-import { BUNNY, RUN, SPRINT, wearingHood } from "./motion.ts";
+import { get } from "longshot/settings";
+import { BUNNY, runRate, sprintRate, wearingHood, type ReadPercent } from "./motion.ts";
 import { clearTrail, stepTrail, trailActive, type Draw } from "./trail.ts";
 
 // Keep optional APIs behind the feature check. Named imports of new exports
@@ -29,7 +30,7 @@ type GaitPlayer = {
 type ReadActor = () => Pick<ActorInfo, "onGround" | "behaviour"> | null;
 const link = player as GaitPlayer & typeof player;
 
-export function startGaits(draw: Draw, readActor: ReadActor = link.actor) {
+export function startGaits(draw: Draw, readActor: ReadActor = link.actor, percent: ReadPercent = get) {
   const { equipmentChanged } = items as typeof items & {
     equipmentChanged: Event<{ slot: string; item: string | null }>;
   };
@@ -49,11 +50,12 @@ export function startGaits(draw: Draw, readActor: ReadActor = link.actor) {
     age = null;
   }
 
-  function hold() {
-    if (held) return true;
+  function applyRates(currentAge: Age) {
     const speeds = link.speeds();
-    if (!speeds || !link.setSpeedRate(RUN / speeds.run, { gait: "run" })) return false;
-    held = link.setSpeedRate(SPRINT / speeds.sprint, { gait: "sprint" });
+    held =
+      !!speeds &&
+      link.setSpeedRate(runRate(currentAge, percent), { gait: "run" }) &&
+      link.setSpeedRate(sprintRate(currentAge, speeds.sprint, percent), { gait: "sprint" });
     if (!held) player.clearSpeedRate();
     return held;
   }
@@ -89,7 +91,7 @@ export function startGaits(draw: Draw, readActor: ReadActor = link.actor) {
     const actor = worn ? readActor() : null;
     let at = null;
     if (actor?.onGround && actor.behaviour === "Walk") {
-      if (hold()) {
+      if (held || applyRates(game.age)) {
         const p = link.state();
         if (p?.gait === "sprint") at = p.position;
       }
@@ -98,4 +100,10 @@ export function startGaits(draw: Draw, readActor: ReadActor = link.actor) {
     }
     if (at || trailActive()) stepTrail(dt, at, draw, game.timeOfDay);
   });
+
+  // Only refresh live rates. While the hood is off, the next hold reads
+  // the latest sliders, including changes made in the launcher.
+  return (id: string) => {
+    if (held && age && id.startsWith(`${age}_`)) applyRates(age);
+  };
 }

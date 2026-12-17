@@ -1,4 +1,4 @@
-import { advance, type Motion } from "../src/motion.ts";
+import { advance, type Motion, type ReadPercent } from "../src/motion.ts";
 import { canUseGaits, startGaits } from "../src/gaits.ts";
 import type { Draw } from "../src/trail.ts";
 import type { Feature, Vec3 } from "longshot";
@@ -30,6 +30,12 @@ const draw: Draw = (at, options) => {
     },
   };
 };
+// The test runner lives outside the mod's settings context. Read the
+// actual declared settings through its fake-game API instead.
+const percentages =
+  (g: FakeGame): ReadPercent =>
+  (id) =>
+    Number(g.setting(id));
 const fake = (run: Test) =>
   ({
     fake: true,
@@ -47,6 +53,7 @@ const fake = (run: Test) =>
             return action && position ? { ...action, position, velocity: { x: speedNow, y: 0, z: 0 } } : null;
           },
           draw,
+          percentages(g),
         ),
       );
       try {
@@ -79,6 +86,54 @@ async function sample(g: FakeGame, speed: number, x = 0, dt = 1 / 60) {
 const shapes = () => Array.from(sprites.values());
 
 export default {
+  "each age has independent live run and sprint sliders, including stock speed and reset": {
+    fake: true,
+    run: async (g, a) => {
+      if (!Reflect.has(g, "setGait")) g.skip("requires Longshot's gait test controls");
+      g.enterMap("test-track", { age: "child" });
+      g.setPlayer({ position: { x: 0, y: 0, z: 0 } });
+      g.setEquipment("accessory", hood);
+      g.setSetting("child_run", 300);
+      g.setSetting("adult_sprint", 213);
+      await g.start();
+      const refresh = startGaits(draw, () => ({ onGround: true, behaviour: "Walk" }), percentages(g));
+      // settings.changed goes to the mod, not the runner's separate listeners.
+      const set = (id: string, value: number | null) => {
+        g.setSetting(id, value);
+        refresh(id);
+      };
+      const check = async (run: number, sprint: number) => {
+        await g.frames(2);
+        for (const [gait, rate] of [
+          ["run", run],
+          ["sprint", sprint],
+          ["walk", 1],
+        ] as const) {
+          g.setGait(gait);
+          a.ok(Math.abs(g.speedRate - rate) < 0.0001, `${gait}: expected ${rate}, got ${g.speedRate}`);
+        }
+      };
+      await check(3, 10.3 / 5.31);
+      set("child_sprint", 100);
+      await check(3, 1);
+      set("adult_run", 100);
+      await check(3, 1);
+      g.setState({ mode: "loading" });
+      await g.frames(1);
+      g.enterMap("test-track", { age: "adult" });
+      g.setEquipment("accessory", hood);
+      await check(1, 2.13);
+      set("adult_sprint", 300);
+      set("adult_run", 157);
+      await check(1.57, 3);
+      set("adult_sprint", null);
+      set("adult_run", null);
+      await check(1.25, 10.3 / 6.372);
+      g.setEquipment("accessory", hood, { worn: false });
+      await check(1, 1);
+      a.equal(g.faults.length, 0);
+    },
+  },
   "gait rates follow the accessory, age and ground contact without velocity samples": {
     fake: true,
     run: async (g, a) => {
@@ -98,10 +153,14 @@ export default {
       sprites.clear();
       let reads = 0;
       action = { onGround: true, behaviour: "Walk" };
-      startGaits(draw, () => {
-        reads++;
-        return action;
-      });
+      startGaits(
+        draw,
+        () => {
+          reads++;
+          return action;
+        },
+        percentages(g),
+      );
       const near = (rate: number) => a.ok(Math.abs(g.speedRate - rate) < 0.001, `expected ${rate}, got ${g.speedRate}`);
       await g.frames(2);
       near(1.5);
@@ -155,6 +214,44 @@ export default {
       a.equal(g.faults.length, 0);
     },
   },
+  "fallback allows a stock sprint with dust after a triple-speed run": fake(async (g, a) => {
+    start(g);
+    g.setSetting("child_run", 300);
+    g.setSetting("child_sprint", 100);
+    await sample(g, 4.5);
+    a.equal(g.speedRate, 3);
+    await sample(g, 13.5);
+    await sample(g, 5.31 * 3);
+    a.equal(g.speedRate, 1);
+    await sample(g, 5.31, 0.1);
+    a.ok(shapes().length > 0);
+    await sample(g, 5.31, 0.2);
+    mask(g, hood, false);
+    await sample(g, 5.31, 0.3);
+    await g.frames(40);
+    a.equal(shapes().length, 0);
+    a.equal(g.speedRate, 1);
+  }),
+  "fallback reads adult sliders and can return to normal running speed": fake(async (g, a) => {
+    start(g, "adult");
+    g.setSetting("adult_run", 100);
+    g.setSetting("adult_sprint", 300);
+    await sample(g, 5.4);
+    a.equal(g.speedRate, 1);
+    await sample(g, 6.372);
+    a.equal(g.speedRate, 3);
+    await sample(g, 6.372 * 3, 0.3);
+    a.ok(shapes().length > 0);
+    g.setSetting("adult_sprint", 173);
+    await sample(g, 6.372 * 3, 0.6);
+    a.ok(Math.abs(g.speedRate - 1.73) < 0.001);
+    await sample(g, 6.372 * 1.73, 0.8);
+    await sample(g, 5.4 * 1.73, 1);
+    a.equal(g.speedRate, 1);
+    await sample(g, 5.4, 1.1);
+    await g.frames(40);
+    a.equal(shapes().length, 0);
+  }),
   "child run, sprint, and return to run without reading the sprint button": fake(async (g, a) => {
     start(g);
     await sample(g, 4.5);
