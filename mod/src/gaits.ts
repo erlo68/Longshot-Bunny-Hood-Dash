@@ -53,13 +53,16 @@ export function startGaits(
   let activeSwimRate = 1;
   let lastBurstSpeed: number | null = null;
   let swimDt = 0;
+  let swimSpeed = 0;
+  let dashPeak = 0;
+  let dashStart: number | null = null;
   let dashElapsed: number | null = null;
   let dashExit: number | null = null;
   let resurfacing = false;
   let swimBlend: { start: number; elapsed: number } | null = null;
   const settleSeconds = 0.08;
   type Moving = "run" | "sprint";
-  type Entry = { frame: number; speed: number; gait: Moving };
+  type Entry = { frame: number; speed: number; gait: Moving; rollPace?: number };
   let baseRun = 0,
     baseSprint = 0;
   let run = 1,
@@ -72,8 +75,18 @@ export function startGaits(
   let entry: Entry | null = null;
   let movementFrame = -1;
   let grounded = false;
+  let rollGroundY: number | undefined;
+  let rollDescent = 0;
+  let rollGapSeconds = 0;
+  let rollGrace = false;
+  let rollTime = 0;
+  let rollFactor = 1;
+  let rollBandFailed = false;
+  const rollToRun = 1 / 1.25;
+  const rollDuration = 28 / 60;
   let runUp: { source: Entry; elapsed: number } | null = null;
-  let pendingRoll: { source: Entry; elapsed: number; ledge: boolean } | null = null;
+  let landingRoll: Entry | null = null;
+  let pendingRoll: { source: Entry; elapsed: number; phase: "queued" | "ledge" | "air" } | null = null;
   let action: "jump" | "roll" | null = null;
   let origin: Entry | null = null;
   let recovery: { kind: "land" | "roll" | "turn"; target: number; time: number } | null = null;
@@ -89,20 +102,23 @@ export function startGaits(
     edge = null;
   }
 
-  function release() {
+  function release(keepRollFloor = false) {
     swimFrame = -1;
     activeSwimRate = 1;
     dashElapsed = dashExit = null;
+    dashStart = null;
+    dashPeak = swimSpeed = 0;
     lastBurstSpeed = null;
     resurfacing = false;
     swimBlend = null;
-    drops.reset();
+    drops.reset(keepRollFloor);
     suspendRates();
     entry = null;
     origin = null;
     recovery = null;
     runUp = null;
     pendingRoll = null;
+    landingRoll = null;
     lastAirSpeed = beforeContact = 0;
     firstRunFrame = false;
     missingGait = 0;
@@ -124,28 +140,50 @@ export function startGaits(
     // The first stroke takes the actual, already boosted dash speed as
     // input. Let the game carry that speed once, even on an early exit.
     dashElapsed = null;
+    dashStart = null;
     dashExit = swimRate > 1 ? 0 : null;
     applySwim(1);
+  }
+
+  function beginDash(speed: number, dt: number) {
+    // A repeat may arrive during the previous dash or its returning
+    // stroke. Use the clean dash's measured peak as a launch ceiling.
+    const chained = dashElapsed !== null || dashExit !== null;
+    if (!chained) dashPeak = 0;
+    dashStart =
+      chained && dashPeak > 0 && speed > 0 && Number.isFinite(speed)
+        ? Math.max(1, Math.min(swimRate, dashPeak / speed))
+        : null;
+    dashElapsed = swimRate > 1 ? dt : null;
+    dashExit = null;
+    applySwim(dashStart ?? swimRate);
   }
 
   function stepSwim(body: string, speed: number, dt: number) {
     if (body !== "SwimMove") {
       swimBlend = null;
       resurfacing = false;
-      dashExit = null;
       if (body === "SwimDash" && swimRate > 1) {
         lastBurstSpeed = null;
+        if (dashElapsed === null) {
+          beginDash(speed, dt);
+          return;
+        }
         // On 1.1.1 the dash lasts about 0.85 s. The first stroke is
         // committed before its body event. Count from the animation
         // request, allowing a small fraction of a step for frame jitter.
-        const elapsed = dashElapsed ?? 0;
+        const elapsed = dashElapsed;
         dashElapsed = elapsed + dt;
+        if (dashStart === null && elapsed < 0.12 && Number.isFinite(speed)) dashPeak = Math.max(dashPeak, speed);
+        // As the old dash decays, let the new one use its full rate.
+        const rate = dashStart === null ? swimRate : swimRate - (swimRate - dashStart) * Math.exp(-elapsed / 0.18);
         // A held or chained dash can outlast the usual exit window.
         const leaving = elapsed >= 50 / 60 - 0.05 * dt && elapsed < 0.85 + 2 * dt;
-        applySwim(leaving ? 1 : swimRate);
+        applySwim(leaving ? 1 : rate);
         return;
       }
-      dashElapsed = null;
+      dashElapsed = dashExit = dashStart = null;
+      dashPeak = 0;
       applySwim();
       lastBurstSpeed = swimHeld && Number.isFinite(speed) ? speed : null;
       return;
@@ -199,6 +237,11 @@ export function startGaits(
   }
 
   function reset() {
+    rollGroundY = undefined;
+    rollDescent = 0;
+    rollTime = 0;
+    rollGapSeconds = 0;
+    rollGrace = false;
     surface.reset();
     guard.reset();
     release();
@@ -214,10 +257,11 @@ export function startGaits(
   // the result of a scaled action as input to its next frame.
   function rateFor(speed: number, rolling = false) {
     const rate = Math.max(0.25, Math.min(4, speed / (baseRun * (rolling ? 1.25 : 1))));
-    // Below Longshot's 15 m/s scaling ceiling a boosted roll behaves
-    // like two applications (1.20 x 1.20 gave 8.08 instead of 6.75).
-    // Split the multiplier there. At 15.9 m/s only one applied.
-    return rolling && rate > 1 && speed <= 15 ? Math.sqrt(rate) : rate;
+    // Both the speed setter and the move scale a roll. The 15 m/s
+    // cutoff applies to each call's input. Even a faster roll can dip
+    // below it on exit and take a second full boost. Split every boost
+    // so the intermediate speed stays below the cutoff throughout.
+    return rolling && rate > 1 ? Math.sqrt(rate) : rate;
   }
 
   function remember(frame: number, speed: number, gait: Moving | null): Entry | null {
@@ -293,15 +337,39 @@ export function startGaits(
   // the overshoot at the end of the animation or a fall's impact speed.
   function jumpSource(current: Entry | null) {
     if (action === "roll" && origin) return origin;
-    if (pendingRoll) return pendingRoll.source;
+    if (pendingRoll && (pendingRoll.phase !== "air" || rollGapSeconds <= 0.08)) return pendingRoll.source;
     if (runUp && (!current || (current.speed <= baseSprint * 1.03 && runUp.source.speed > baseSprint * 1.1)))
       return runUp.source;
     return current;
   }
 
-  function pauseRoll(from: Entry, ledge = false) {
+  function pauseRoll(from: Entry, landing = false) {
     release();
-    pendingRoll = { source: from, elapsed: 0, ledge };
+    // A manual roll can start after Walk has already left the lip. Its
+    // approach belongs to the roll for as long as Rolling stays airborne.
+    // Only the automatic landing animation waits for its first contact.
+    const phase = landing ? "queued" : grounded ? "ledge" : "air";
+    pendingRoll = { source: from, elapsed: 0, phase };
+    if (phase === "air") beforeContact = lastAirSpeed = from.speed;
+  }
+
+  // Keep the two most recent air samples without holding a rate. The
+  // final one can include impact even though onGround is still false.
+  function trackRollInAir(speed: number) {
+    if (!pendingRoll || pendingRoll.phase === "queued") return;
+    beforeContact = pendingRoll.phase === "air" ? lastAirSpeed : pendingRoll.source.speed;
+    lastAirSpeed = speed;
+    if (pendingRoll.phase === "ledge") pendingRoll.elapsed = 0;
+    pendingRoll.phase = "air";
+  }
+
+  function recoverRoll(frame: number, source: Entry, rolling: boolean) {
+    const limit = source.gait === "sprint" ? baseSprint * sprint : baseRun * run;
+    const target = Math.min(beforeContact, source.speed, limit);
+    const from = remember(frame, target, source.gait);
+    if (!from) release();
+    else if (rolling) startAction("roll", from);
+    else resumeMovement("roll", from);
   }
 
   function startAction(kind: "jump" | "roll", from: Entry) {
@@ -310,7 +378,7 @@ export function startGaits(
       pauseRoll(from);
       return;
     }
-    const rate = rateFor(from.speed, rolling);
+    const rate = rateFor(rolling ? (from.rollPace ?? from.speed) : from.speed, rolling);
     release();
     // The first normal run request comes on the final Rolling update,
     // before Move is announced. Prepare that slot alongside the roll.
@@ -322,7 +390,44 @@ export function startGaits(
     origin = from;
     lastAirSpeed = from.speed;
     action = kind;
+    rollFactor = rate;
+    rollBandFailed = false;
     lastGait = from.gait;
+  }
+
+  function stepRoll(pace: number, measured: number, dt: number, hadGrace: boolean) {
+    if (!grounded || !(dt > 0) || !(pace > baseRun * 1.25)) return;
+    const remaining = rollDuration - rollTime;
+    let factor = rateFor(pace, true);
+
+    // On the ground the setter asks for 1.25 runs and the move uses
+    // the result. In the air only the move runs, with an already boosted
+    // speed. During a steady roll, shift the setter into the run band
+    // (1.25 * 0.8 = 1). The prepared run rate supplies the whole boost
+    // there, so a carried sprint cannot get another boost on a seam.
+    // Keep the normal split for slow rolls, where a carried speed could
+    // itself enter the run band, and for speeds above the scaling limit.
+    if (pace >= baseRun * 1.8 && pace <= 15 && remaining > Math.max(0.035, 3 * dt)) {
+      const error = Math.abs(measured / pace - 1);
+      if (rollFactor === rollToRun && !hadGrace && error > 0.08) rollBandFailed = true;
+      if (!rollBandFailed && (rollFactor === rollToRun || (rollTime >= 4 * dt && error < 0.025))) factor = rollToRun;
+    }
+
+    // The animation's last move can ask for about 11% extra, spread
+    // across one or two steps. The request here drives the velocity
+    // two samples later. Leave the first run request at the entry pace.
+    if (remaining > 0 && remaining < 1.55 * dt) {
+      const phase = remaining / dt;
+      const weight = Math.max(0, Math.min(1, (phase - 0.18) / 0.45, (1.55 - phase) / 0.5));
+      const surge = 0.105 * weight * Math.min(1, 0.009 / dt);
+      factor = Math.max(1, factor / Math.sqrt(1 + surge));
+    }
+    if (factor === rollFactor) return;
+    if (!link.setSpeedRate(factor, { gait: "sprint" })) {
+      release();
+      return;
+    }
+    rollFactor = factor;
   }
 
   // Only steer the last Walk steps. Fall inherits the controller's XZ
@@ -342,10 +447,19 @@ export function startGaits(
     applyRates(source.speed, running ? carry : rateFor(source.speed), running ? 1 : carry);
   }
 
-  function startFall() {
-    if (edge?.carry) {
-      origin = edge.source;
-      lastAirSpeed = beforeContact = origin.speed;
+  function startFall(prior: Entry | null = entry) {
+    if (pendingRoll?.phase === "air") {
+      origin = pendingRoll.source;
+      pendingRoll = null;
+    }
+    // Behaviour can change before the animation event at high frame rates.
+    // Keep an approach for the eventual landing without setting an air rate.
+    // A speed above the scaling ceiling can make gait null on the last
+    // Walk update. Its recorded entry is still valid for landing.
+    const source = edge?.carry ? edge.source : prior;
+    if (!origin && action !== "roll" && source) {
+      origin = source;
+      lastAirSpeed = beforeContact = source.speed;
     }
     if (!origin || action === "roll") {
       release();
@@ -356,18 +470,32 @@ export function startGaits(
     entry = null;
   }
 
-  function resumeMovement(kind: "roll" | "land") {
-    if (!origin) return;
-    const source = origin;
+  // Use the last air sample before impact. A landing roll can start with
+  // a zero velocity or a collision impulse, neither is a useful run-up.
+  function rollOnLanding(frame: number, source: Entry | null, approach: number) {
+    const gait = source?.gait ?? "run";
+    const limit = gait === "sprint" ? baseSprint * sprint : baseRun * run;
+    const stockRoll = baseRun * 1.25;
+    if (limit <= stockRoll || !Number.isFinite(approach) || (!source && approach < baseRun * 0.5)) return null;
+    const floor = Math.max(stockRoll, Math.min(baseRun * run, limit));
+    const target = Math.min(limit, Math.max(floor, Math.min(approach, source?.speed ?? limit)));
+    return remember(frame, target, gait);
+  }
+
+  function resumeMovement(kind: "roll" | "land", source: Entry | null = origin) {
+    if (!source) return;
     // The impact sample can include a shove from the ground. Use the
     // preceding air speed and never restore speed lost during a long fall.
     const target = kind === "roll" ? source.speed : Math.min(source.speed, beforeContact);
-    release();
+    release(kind === "roll" && rollGrace);
     const from = remember(source.frame, target, source.gait);
     if (!from) return;
     lastGait = from.gait;
     recovery = { kind, target, time: 0 };
-    applyRates(target, rateFor(target));
+    // The controller can request sprint directly at the end of a roll.
+    // Start its ramp at the carried pace, even before gait reports sprint.
+    const rate = rateFor(target);
+    applyRates(target, rate, sprintFrom(rate));
   }
 
   function carryIntoRun(dt: number) {
@@ -383,7 +511,7 @@ export function startGaits(
     const weight = turn ? t * t * (3 - 2 * t) : t;
     const initial = rateFor(recovery.target);
     const rate = initial + (run - initial) * weight;
-    applyRates(recovery.target, rate, turn ? sprintFrom(rate) : sprint);
+    applyRates(recovery.target, rate, sprintFrom(rate));
     return true;
   }
 
@@ -402,18 +530,23 @@ export function startGaits(
       swimBlend = null;
       resurfacing = false;
       lastBurstSpeed = null;
-      dashExit = null;
-      dashElapsed = name === "SwimDash" && swimRate > 1 ? swimDt : null;
-      applySwim();
+      if (name === "SwimDash") beginDash(swimSpeed, swimDt);
+      else {
+        dashElapsed = dashExit = dashStart = null;
+        dashPeak = 0;
+        applySwim();
+      }
       return;
     }
-    // Events follow update in the same frame. Fall -> Rolling is a landing,
-    // with no voluntary Walk/Land sample, and must not inherit impact speed.
+    // The automatic roll animation can start on the final Fall update.
+    // Queue its pace until Rolling actually makes contact.
     const from = movementFrame === frame ? entry : null;
     if (name === "Rolling") {
       // A normal roll uses the sprint band too. Clear the ground sprint
       // multiplier even for a roll from a 100% run or no movement.
-      if (from) startAction("roll", from);
+      const landing = landingRoll?.frame === frame ? landingRoll : null;
+      if (landing) pauseRoll(landing, true);
+      else if (from) startAction("roll", from);
       else if (action !== "roll" && !pendingRoll) release();
     } else if (name === "Jump" || name === "JumpNearCriff") {
       const source = jumpSource(from);
@@ -421,8 +554,14 @@ export function startGaits(
       else if (action !== "jump") {
         release();
       }
-    } else if (name === "Move" && action === "roll" && grounded) {
+    } else if (name === "Move" && action === "roll" && (grounded || rollGrace)) {
       resumeMovement("roll");
+    } else if (name === "Move" && pendingRoll?.phase === "air") {
+      // Move can arrive on the final airborne frame. Wait for contact.
+      return;
+    } else if (name === "Move" && recovery?.kind === "land" && held) {
+      const rate = rateFor(recovery.target);
+      applyRates(recovery.target, rate, sprintFrom(rate));
     } else if (name === "Land" && origin && action !== "roll") {
       resumeMovement("land");
     } else if (name === "Fall") {
@@ -480,29 +619,104 @@ export function startGaits(
     const speed = velocity ? Math.hypot(velocity.x, velocity.z) : 0;
     const walking = actor?.behaviour === "Walk";
     const rolling = actor?.behaviour === "Rolling";
+    // The Rolling animation is requested on the preceding behaviour's
+    // last update. Include its dt, even across a lost ground contact.
+    rollTime = rolling && frame === movementFrame + 1 ? rollTime + dt : dt;
     grounded = actor?.onGround === true;
     // Keep observations across a short gap between a movement request,
     // a body animation and the next behaviour snapshot. No rate is
     // retained by these timers. Stop, guard and map events discard them.
     if (runUp && (runUp.elapsed += dt) > 0.09) runUp = null;
-    if (pendingRoll && (pendingRoll.elapsed += dt) > 0.08) pendingRoll = null;
+    // The animation handoff is brief, but a roll can stay in the air
+    // much longer. Count only the time waiting for a state change.
+    if (pendingRoll && !(pendingRoll.phase === "air" && rolling)) {
+      if ((pendingRoll.elapsed += dt) > 0.08) pendingRoll = null;
+    }
     if (walking && (gait === "walk" || (grounded && speed < baseRun * 0.5))) runUp = null;
     const landing = actor?.behaviour === "Land" && recovery?.kind === "land";
     const steppingOff = (held || edge !== null) && (walking || landing) && actor?.onGround === false;
-    const rollingOff = !grounded && (rolling || action === "roll" || recovery?.kind === "roll");
+    const rollingOff =
+      !grounded && (rolling || action === "roll" || recovery?.kind === "roll" || pendingRoll?.phase === "air");
     const grotto = worn && guard.nearGrotto(pos, velocity, dt, steppingOff || rollingOff);
     airWalk = steppingOff && walking ? airWalk + dt : 0;
-    // A shallow floor hit does not exclude Fall, e.g. over a sloped bank.
-    // Prepare the handoff one update ahead of the four-tick Walk grace.
-    const handoff = steppingOff && walking && (velocity?.y ?? 0) < 0 && airWalk + dt + 0.002 >= 4 / 60;
-    const falling = drops.falling(frame, dt, steppingOff && held && !edge && !grotto, pos, velocity);
+    // Walk + sprint is authoritative over uneven terrain. Only preempt
+    // it at a ledge: the first Fall speed can be scaled before the game
+    // reports Fall. Nearby floor underfoot AND ahead rules out that case.
+    const sprinting = walking && gait === "sprint";
+    // Longshot leaves any request above 15 m/s alone. At a steady
+    // maximum sprint the carried speed clears that limit even with drag,
+    // so the gait alone suffices until Fall or a change of pace.
+    const fullSprint = sprinting && speed > 15.4 && baseSprint * armedSprint > 15.4;
+    const mayDrop = steppingOff && !fullSprint;
+    // A landing can return directly to sprint while the controller still
+    // reports a contact gap. Use the same path check for that first step.
+    const continuingSprint = sprinting || (landing && lastGait === "sprint");
+    // A small seam can span Rolling -> Move. Keep one clock across both
+    // phases and measure the drop from the last real ground contact.
+    // The last grounded descent sets the expected height on a ramp.
+    const hadGrace = rollGrace;
+    if (grounded || !rollingOff) {
+      rollGroundY = grounded ? pos?.y : undefined;
+      rollDescent = grounded ? Math.max(0, -(velocity?.y ?? 0)) : 0;
+      rollGapSeconds = 0;
+    } else {
+      rollGapSeconds += dt;
+    }
+    const rollGap =
+      rollingOff &&
+      actor?.onGround === false &&
+      ((rolling && action === "roll") ||
+        (walking && gait !== "walk" && (action === "roll" || (held && recovery?.kind === "roll")))) &&
+      speed >= baseRun * 0.5 &&
+      !grotto;
+    const checkWalk = mayDrop && held && !edge && !grotto;
+    const falling = drops.falling(frame, dt, checkWalk, pos, velocity, continuingSprint, rollGap);
+    // Keep the short allowance while the rays are in flight. Only extend
+    // it over a shallow step with recent floor both below Link and ahead.
+    const drop = rollGroundY != null && pos ? rollGroundY - pos.y : Infinity;
+    const vy = velocity?.y ?? -Infinity;
+    const shortGap = rollGapSeconds <= 0.08 && drop <= 0.08 && vy > -3.5;
+    // Follow an existing downslope for at most three 60 Hz updates.
+    // A flat takeoff, a missing floor or a genuine Fall cannot extend it.
+    const downhillGap =
+      rollDescent > 0 &&
+      rollGapSeconds <= 0.052 &&
+      (rolling || airWalk + dt + 0.002 < 4 / 60 || drops.supported(frame)) &&
+      drop <= Math.min(0.36, 0.08 + rollDescent * rollGapSeconds) &&
+      vy > -Math.min(7.5, rollDescent + 1.75);
+    const supportedGap = rollGap && rollGapSeconds <= 0.15 && drop <= 0.36 && vy > -4.6 && drops.supported(frame);
+    // A carried roll below the controller's cutoff can get the sprint
+    // multiplier again on every airborne move. Suspend as soon as the
+    // speed grows, or on a second low sample even if the slope hides it.
+    // A large overshoot can itself be above the scaling limit.
+    const rollPace = action === "roll" && origin ? (origin.rollPace ?? origin.speed) : 0;
+    const rescaling =
+      rollGap &&
+      rolling &&
+      rollPace > baseRun * 1.25 &&
+      ((speed <= 15 && (hadGrace || speed > rollPace + 0.05)) || speed > rollPace * 1.12);
+    rollGrace =
+      rollGap &&
+      !rescaling &&
+      !drops.confirmedDrop() &&
+      (downhillGap || (shortGap && (rolling || !falling)) || (supportedGap && !falling));
+    const handoff =
+      mayDrop &&
+      walking &&
+      (velocity?.y ?? 0) < 0 &&
+      airWalk + dt + 0.002 >= 4 / 60 &&
+      !(sprinting && drops.supported(frame));
     const prior = movementFrame + 1 === frame ? entry : null;
     movementFrame = frame;
     entry = null;
 
+    // After the apex, ground contact can push Y positive while the game
+    // still reports Jump. Keep the last descent sample for Land without
+    // starting another jump or reapplying a multiplier in the air.
+    const jumpContact = actor?.behaviour === "Jump" && origin !== null && action === null && (velocity?.y ?? 0) > 0;
     if (origin && (actor?.behaviour === "Jump" || actor?.behaviour === "Fall")) {
       beforeContact = lastAirSpeed;
-      lastAirSpeed = speed;
+      if (!jumpContact) lastAirSpeed = speed;
     }
     const blocked = !worn || grotto || guard.carrying(pos);
     if (blocked) {
@@ -512,38 +726,50 @@ export function startGaits(
     } else if (surfacing) {
       release();
       resurfacing = true;
+    } else if (pendingRoll?.phase === "air" && (rolling || walking)) {
+      if (actor?.onGround === false) trackRollInAir(speed);
+      else if (grounded && gait !== "walk" && speed >= baseRun * 0.5) recoverRoll(frame, pendingRoll.source, rolling);
+      else release();
     } else if (rolling) {
-      // Airborne rolls can still say Rolling for several updates.
-      // Suspend both slots immediately. A brief seam may resume the same
-      // voluntary roll, but only on fresh ground contact.
-      if (!grounded) {
+      // Only delay prediction when another carried step cannot multiply
+      // the roll speed. Confirmed loss of floor still clears immediately.
+      const canCoast = (rollPace > 15.4 && speed > 15) || (rollFactor === rollToRun && speed > baseRun * 1.25);
+      if (
+        action === "roll" &&
+        origin &&
+        (drops.confirmedDrop() || drops.rollLedge(frame, dt, pos, velocity, grounded, canCoast))
+      ) {
+        pauseRoll(origin);
+      } else if (!grounded && !rollGrace) {
         if (action === "roll" && origin) pauseRoll(origin);
         else if (!pendingRoll && prior) pauseRoll(prior);
         else if (!pendingRoll) release();
       } else if (action !== "roll") {
-        // Only a momentary contact gap can resume the same roll.
-        // A confirmed ledge retains data solely for an explicit jump.
-        if (!pendingRoll?.ledge) {
-          const from = pendingRoll?.source ?? prior;
+        // A ledge prediction alone cannot restore the boost. Wait for
+        // actual loss of contact followed by a grounded update.
+        if (pendingRoll?.phase !== "ledge") {
+          const from = pendingRoll?.source ?? (landingRoll?.frame === frame - 1 ? landingRoll : null) ?? prior;
           if (from) startAction("roll", from);
           else release();
         }
-      } else if (origin && drops.rollLedge(frame, dt, pos, velocity)) {
-        pauseRoll(origin, true);
       }
+      if (actor?.onGround === false) trackRollInAir(speed);
+      else if (action === "roll" && origin && rollPace > 0) stepRoll(rollPace, Math.hypot(speed, vy), dt, hadGrace);
     } else if (actor?.behaviour === "Jump") {
-      if ((velocity?.y ?? 0) <= 0) suspendRates();
+      if ((velocity?.y ?? 0) <= 0 || jumpContact) suspendRates();
       else if (action !== "jump") {
         const from = jumpSource(prior);
         if (from) startAction("jump", from);
         else release();
       }
     } else if (actor?.behaviour === "Fall") {
-      startFall();
-    } else if (rollingOff || pendingRoll) {
+      startFall(prior);
+      landingRoll = rollOnLanding(frame, origin, origin ? beforeContact : speed);
+    } else if ((rollingOff && !rollGrace) || pendingRoll) {
       release();
     } else if (
       walking &&
+      !rollGrace &&
       actor?.onGround === false &&
       (falling || handoff || edge || (held && gait == null && lastGait))
     ) {
@@ -581,7 +807,7 @@ export function startGaits(
           held = false;
         }
       } else if (edge) release();
-    } else if (walking && actor && (actor.onGround || (held && gait != null))) {
+    } else if (walking && actor && (actor.onGround || rollGrace || (held && gait != null))) {
       if (action === "roll") resumeMovement("roll");
       else if (edge) {
         // Contact can return just before takeoff. The first velocity
@@ -611,7 +837,12 @@ export function startGaits(
         const target = Math.min(speed, (baseSprint * sprint) / 1.09);
         if (target > baseRun * run) recovery = { kind: "turn", target, time: 0 };
       }
-      if (!(recovery && gait === "run" && carryIntoRun(dt))) {
+      // The controller can briefly omit gait while crossing the seam.
+      // The first grounded Walk after a roll can still have no gait.
+      const firstStep =
+        grounded && recovery?.kind === "roll" && (recovery.time === 0 || hadGrace) && speed >= baseRun * 0.5;
+      const keepRun = gait === "run" || (gait == null && (rollGrace || firstStep));
+      if (!(recovery && keepRun && carryIntoRun(dt))) {
         if (recovery) {
           recovery = null;
           lastGait = null;
@@ -652,6 +883,16 @@ export function startGaits(
         }
       }
       entry = remember(frame, speed, lastGait);
+      // On an uphill sprint the ground has already projected Link's
+      // velocity. Projecting XZ a second time for Rolling can put a full
+      // sprint back below 15 m/s, where a seam multiplies it again.
+      // Use the measured pace along the ramp only for that grounded roll.
+      // Keep jumps, ledges and roll exits tied to the horizontal sample.
+      const top = baseSprint * sprint;
+      if (entry && grounded && gait === "sprint" && top > 15.4 && vy > 0 && speed >= top * 0.85 && speed < top) {
+        const pace = Math.hypot(speed, vy);
+        if (pace >= top * 0.98 && pace <= top * 1.02) entry.rollPace = Math.min(top, pace);
+      }
       const fastStep = gait === "sprint" && speed > baseSprint * 1.1;
       if (entry && (grounded || fastStep) && gait === entry.gait && !recovery && jumpSource(entry) === entry) {
         runUp = { source: entry, elapsed: 0 };
@@ -669,14 +910,23 @@ export function startGaits(
       // velocity can be stock, so never recalculate the target from it.
       if (recovery?.kind === "land" && held && gait !== "walk") {
         entry = remember(frame, speed, lastGait);
+        landingRoll = rollOnLanding(frame, { frame, speed: recovery.target, gait: lastGait ?? "run" }, recovery.target);
+        // Land can go straight back to Fall on a second ledge.
+        const rate = rateFor(recovery.target);
+        const ledge = actor.onGround === false && gait !== "sprint" && !drops.supported(frame);
+        applyRates(recovery.target, rate, ledge ? 1 : sprintFrom(rate));
       } else {
         release();
+        if (grounded && gait !== "walk") landingRoll = rollOnLanding(frame, null, speed);
       }
     } else {
       release();
     }
     swimFrame = !blocked && actor?.behaviour === "Swim" ? frame : -1;
-    if (swimFrame === frame) swimDt = dt;
+    if (swimFrame === frame) {
+      swimDt = dt;
+      swimSpeed = speed;
+    }
     if (at || trailActive()) stepTrail(dt, at, draw, game.timeOfDay);
   });
 

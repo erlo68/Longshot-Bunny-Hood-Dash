@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "erlo68/bunny-hood"
 name = "Bunny Hood Dash"
-version = "0.4.0"
+version = "0.4.1"
 author = "erlo68"
 license = "GPL-3.0-or-later"
 description = "Wear the Bunny Hood to run and swim faster. Ground sprints leave a fading dust trail. Adjust Run, Sprint and Swim separately for Child and Adult Link from 100% to 300%."

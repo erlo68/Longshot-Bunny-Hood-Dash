@@ -9,9 +9,9 @@ In **Mods → Bunny Hood Dash**, adjust **Run**, **Sprint** and **Swim** separat
 | Child | 150% | ≈194% | 150% |
 | Adult | 125% | ≈162% | 150% |
 
-Jumps, manual rolls and running off a ledge use Link’s measured horizontal speed. The game controls his descent. Carrying a throwable object temporarily suspends the boost.
+Link carries momentum into jumps and rolls, including rolls off ledges. The game controls his descent. Keep sprinting through a landing roll to ease back into your sprint. Carrying a throwable object temporarily suspends the boost.
 
-**Swim** affects strokes, dashes, dives and deep ascents while steering. The boost cuts out near the surface and during the kick off the bottom. Normal strokes ease back up to your selected speed.
+**Swim** affects strokes, dashes, dives and deep ascents while steering. Chained dashes account for speed left over from the first dash. The boost cuts out near the surface and during the kick off the bottom. Normal strokes ease back up to your selected speed.
 
 For each age, **100%** is the normal speed of that movement without the hood. A 100% sprint still leaves dust. The default sprint percentages are rounded for display. If you want sprinting to stay faster than running, keep Sprint at least as high as Run.
 

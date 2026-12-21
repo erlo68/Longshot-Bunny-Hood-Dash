@@ -11,9 +11,9 @@ Open **Mods → Bunny Hood Dash** to adjust **Run**, **Sprint** and **Swim** sep
 | Child | 150% | ≈194% | 150% |
 | Adult | 125% | ≈162% | 150% |
 
-Jumps, manual rolls and running off a ledge use Link’s measured horizontal speed. The game controls his descent. Carrying a throwable object temporarily suspends the boost.
+Link carries momentum into jumps and rolls, including rolls off ledges. The game controls his descent. Keep sprinting through a landing roll to ease back into your sprint. Carrying a throwable object temporarily suspends the boost.
 
-**Swim** affects strokes, dashes, dives and deep ascents while steering. The boost cuts out near the surface and during the kick off the bottom. Normal strokes ease back up to your selected speed.
+**Swim** affects strokes, dashes, dives and deep ascents while steering. Chained dashes account for speed left over from the first dash. The boost cuts out near the surface and during the kick off the bottom. Normal strokes ease back up to your selected speed.
 
 **100%** is that age’s normal speed for the same movement without the hood. A 100% sprint still leaves dust. The default sprint percentages are rounded for display. Use **Reset** to restore the original speed.
 
@@ -22,7 +22,7 @@ Run and Sprint are independent. If you want sprinting to stay faster than runnin
 ## Installation
 
 1. Disable any other mods that change the Bunny Hood’s movement speed.
-2. In the Longshot launcher, choose **Mods → Add mods → Add a file** and open `erlo68.bunny-hood_0.4.0.lsmod`.
+2. In the Longshot launcher, choose **Mods → Add mods → Add a file** and open `erlo68.bunny-hood_0.4.1.lsmod`.
 3. Enable **Bunny Hood Dash** and review the permission prompt. Load a save with the Bunny Hood available and wear it. The mod does not unlock or equip it for you.
 
 Longshot's Sprint control works in hold and toggle modes. If you use L3, keep **Sprint** enabled in Controls and use your existing binding. The game's usual sprint after a roll works too.

@@ -15,7 +15,8 @@ Both ages start at **150%** swimming speed. The Swim slider applies while steeri
 
 - Equip the Bunny Hood and keep it visible. Hide it, take it off or switch masks to return to normal speed.
 - Sprint with your usual controls. Hold Sprint, use Longshot’s toggle with your existing binding (including L3), or sprint out of a roll.
-- Only a sprint on the ground creates dust. Carrying a throwable object suspends the boost. Jumps, manual rolls and running off a ledge use your measured horizontal speed. The game controls your descent. Walking, climbing and automatic landing rolls keep their usual speed.
+- Only a sprint on the ground creates dust. Walking and climbing keep their usual speed. Carrying a throwable object suspends the boost.
+- Link carries momentum into jumps and rolls, including rolls off ledges. The game controls his descent. Keep sprinting through a landing roll to ease back into your sprint.
 
 ## Before you play
 
