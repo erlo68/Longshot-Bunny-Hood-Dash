@@ -1,10 +1,10 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "erlo68/bunny-hood"
 name = "Bunny Hood Dash"
-version = "0.3.0"
+version = "0.4.0"
 author = "erlo68"
 license = "GPL-3.0-or-later"
-description = "Wear the Bunny Hood to run faster and leave a fading dust trail when you sprint. Adjust Run and Sprint separately for Child and Adult Link from 100% to 300% of each age’s normal speed."
+description = "Wear the Bunny Hood to run and swim faster. Ground sprints leave a fading dust trail. Adjust Run, Sprint and Swim separately for Child and Adult Link from 100% to 300%."
 sourceCode = "https://github.com/erlo68/Longshot-Bunny-Hood-Dash"
 icon = "media/icon.png"
 images = ["media/dash.jpg", "media/night.jpg"]
@@ -47,6 +47,17 @@ default = 194
 unit = "%"
 
 [[settings]]
+id = "child_swim"
+type = "slider"
+label = "Child Link · Swim"
+help = "Boosts strokes, dashes, dives and deep ascents while steering. Bottom kicks and surfacing keep their normal speed. 100% disables the swim boost."
+min = 100
+max = 300
+step = 1
+default = 150
+unit = "%"
+
+[[settings]]
 id = "adult_run"
 type = "slider"
 label = "Adult Link · Run"
@@ -66,4 +77,15 @@ min = 100
 max = 300
 step = 1
 default = 162
+unit = "%"
+
+[[settings]]
+id = "adult_swim"
+type = "slider"
+label = "Adult Link · Swim"
+help = "Boosts strokes, dashes, dives and deep ascents while steering. Bottom kicks and surfacing keep their normal speed. 100% disables the swim boost."
+min = 100
+max = 300
+step = 1
+default = 150
 unit = "%"

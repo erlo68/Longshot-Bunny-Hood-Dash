@@ -5,8 +5,7 @@ import type { Feature, Vec3 } from "longshot";
 import { update } from "longshot/game";
 import type { FakeGame, Test, Tests } from "longshot/testing";
 
-// The nightly's fake engine ignores PlayerState.velocity and the actor's
-// onGround and behaviour. Supply those readings at the same update boundary.
+// Inject motion samples at the update boundary to exercise the fallback.
 let action: Pick<Motion, "onGround" | "behaviour"> | null = null;
 let speedNow = 0;
 // The runner has no asset folder. Track the real particle requests and their
@@ -167,6 +166,8 @@ export default {
       game.setGait("walk");
       near(1);
       game.setGait("sprint");
+      near(6.75 / 5.31);
+      await g.frames(7);
       near(10.3 / 5.31);
       await sample(g, 0, 0.1);
       await sample(g, 0, 0.45);
@@ -183,6 +184,9 @@ export default {
       near(10.3 / 5.31);
       action = { onGround: false, behaviour: "Walk" };
       await g.frames(1);
+      near(10.3 / 5.31); // One frame of lost contact can be a seam.
+      action = { onGround: false, behaviour: "Fall" };
+      await g.frames(1);
       near(1);
       action = { onGround: true, behaviour: "Swim" };
       await g.frames(1);
@@ -195,6 +199,8 @@ export default {
       await g.frames(3);
       near(1.25);
       game.setGait("sprint");
+      near(6.75 / 6.372);
+      await g.frames(7);
       near(10.3 / 6.372);
       game.setEquipment("accessory", "Armor_Child_Mask_Keaton");
       await g.frames(2);

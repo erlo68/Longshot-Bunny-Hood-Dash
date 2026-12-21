@@ -1,19 +1,23 @@
 # Bunny Hood Dash
 
-Wear the **Bunny Hood** to run faster across Hyrule. Sprint to kick up a trail of dust that fades as you slow down.
+Wear the **Bunny Hood** to run and swim faster across Hyrule. Sprint to kick up a trail of dust that fades as you slow down.
 
-In **Mods → Bunny Hood Dash**, adjust **Run** and **Sprint** separately for Child and Adult Link. Each slider goes from **100% to 300%** in 1% steps. The defaults are shown below.
+In **Mods → Bunny Hood Dash**, adjust **Run**, **Sprint** and **Swim** separately for Child and Adult Link. Each slider goes from **100% to 300%** in 1% steps. The defaults are shown below.
 
-| Link | Default Run | Default Sprint |
-| --- | ---: | ---: |
-| Child | 150% | ≈194% |
-| Adult | 125% | ≈162% |
+| Link | Default Run | Default Sprint | Default Swim |
+| --- | ---: | ---: | ---: |
+| Child | 150% | ≈194% | 150% |
+| Adult | 125% | ≈162% | 150% |
+
+Jumps, manual rolls and running off a ledge use Link’s measured horizontal speed. The game controls his descent. Carrying a throwable object temporarily suspends the boost.
+
+**Swim** affects strokes, dashes, dives and deep ascents while steering. The boost cuts out near the surface and during the kick off the bottom. Normal strokes ease back up to your selected speed.
 
 For each age, **100%** is the normal speed of that movement without the hood. A 100% sprint still leaves dust. The default sprint percentages are rounded for display. If you want sprinting to stay faster than running, keep Sprint at least as high as Run.
 
 ![Child Link sprinting past the castle with dust rising from the road](mod/media/dash.jpg)
 
-See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). Tested on Longshot nightly 1648 with game version 1.1.1.
+See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). Tested on Longshot nightly 1776 with game version 1.1.1.
 
 Inspired by [Bunny Hood Speed Boost by ZO_Matrix](https://gamebanana.com/mods/737610). This mod uses Longshot’s public script API. Its original code and artwork are licensed under [GPL-3.0-or-later](mod/LICENSE). The screenshots show the game in use. See [artwork notes](artwork/icon-prompt.md) for the icon and gallery.
 
