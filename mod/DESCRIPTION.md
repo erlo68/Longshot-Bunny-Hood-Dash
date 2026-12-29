@@ -1,3 +1,5 @@
+**Requires game 1.1.1, Longshot 4.2.0+ for all speeds and Launcher 2.0.0+ (2.2.0+ for the catalog).**
+
 Put on the **Bunny Hood** and sprint across Hyrule Field to kick up a trail of dust. Ease back to a run and the last clouds disperse in about half a second.
 
 ## Speed settings

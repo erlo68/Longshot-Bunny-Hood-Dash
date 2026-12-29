@@ -1,5 +1,7 @@
 # Bunny Hood Dash
 
+**Requires game 1.1.1, Longshot 4.2.0+ for all speeds and Launcher 2.0.0+ (2.2.0+ for the catalog).**
+
 Wear the **Bunny Hood** to run and swim faster across Hyrule. Sprint to kick up a trail of dust that fades as you slow down.
 
 ## Speed settings
@@ -22,7 +24,7 @@ Run and Sprint are independent. If you want sprinting to stay faster than runnin
 ## Installation
 
 1. Disable any other mods that change the Bunny Hood’s movement speed.
-2. In the Longshot launcher, choose **Mods → Add mods → Add a file** and open `erlo68.bunny-hood_0.4.1.lsmod`.
+2. In the Longshot launcher, choose **Mods → Add mods → Add a file** and open `erlo68.bunny-hood_0.4.2.lsmod`.
 3. Enable **Bunny Hood Dash** and review the permission prompt. Load a save with the Bunny Hood available and wear it. The mod does not unlock or equip it for you.
 
 Longshot's Sprint control works in hold and toggle modes. If you use L3, keep **Sprint** enabled in Controls and use your existing binding. The game's usual sprint after a roll works too.

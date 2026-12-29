@@ -1,5 +1,7 @@
 # Bunny Hood Dash
 
+**Requires game 1.1.1, Longshot 4.2.0+ for all speeds and Launcher 2.0.0+ (2.2.0+ for the catalog).**
+
 Wear the **Bunny Hood** to run and swim faster across Hyrule. Sprint to kick up a trail of dust that fades as you slow down.
 
 In **Mods → Bunny Hood Dash**, adjust **Run**, **Sprint** and **Swim** separately for Child and Adult Link. Each slider goes from **100% to 300%** in 1% steps. The defaults are shown below.
@@ -17,7 +19,7 @@ For each age, **100%** is the normal speed of that movement without the hood. A 
 
 ![Child Link sprinting past the castle with dust rising from the road](mod/media/dash.jpg)
 
-See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). Tested on Longshot nightly 1776 with game version 1.1.1.
+See the [player guide](mod/README.md) for installation, controls and permissions, or [see the trail at night](mod/media/night.jpg). All six speed settings were checked in game on Longshot nightly 2057 with game version 1.1.1.
 
 Inspired by [Bunny Hood Speed Boost by ZO_Matrix](https://gamebanana.com/mods/737610). This mod uses Longshot’s public script API. Its original code and artwork are licensed under [GPL-3.0-or-later](mod/LICENSE). The screenshots show the game in use. See [artwork notes](artwork/icon-prompt.md) for the icon and gallery.
 
